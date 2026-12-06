@@ -1,0 +1,108 @@
+"""Tests for static repository and passive HTTP recon scanner."""
+from __future__ import annotations
+
+import http.server
+import json
+import threading
+from pathlib import Path
+
+import pytest
+
+from recon_audit import audit_http, main, redact_secret, scan_repo
+
+
+def test_redact_secret_masks_raw_tokens() -> None:
+    raw = "AKIAIOSFODNN7EXAMPLE"
+    masked = redact_secret(raw)
+    assert masked == "AKIA****MPLE"
+    assert "IOSFODNN7" not in masked
+
+
+def test_scan_repo_detects_and_redacts_secrets_and_sinks(tmp_path: Path) -> None:
+    raw_aws = "AKIAIOSFODNN7EXAMPLE"
+    raw_gh = "ghp_" + ("a1B2c3D4e5F6" * 3)
+    (tmp_path / ".env").write_text("DB_PASS=super_secret_val\n", encoding="utf-8")
+    (tmp_path / ".env.example").write_text(f"AWS_ACCESS_KEY_ID={raw_aws}\n", encoding="utf-8")
+    (tmp_path / "app.py").write_text(
+        "\n".join([
+            f'AWS_KEY = "{raw_aws}"',
+            f'GH_TOKEN = "{raw_gh}"',
+            'NEXT_PUBLIC_STRIPE_SECRET = "placeholder"',
+            "import subprocess",
+            'subprocess.run(user_cmd, shell=True)',
+            'cursor.execute(f"SELECT * FROM users WHERE id = {uid}")',
+            'requests.get("https://example.com", verify=False)',
+        ]),
+        encoding="utf-8",
+    )
+
+    findings = scan_repo(tmp_path)
+    rule_ids = {f.rule_id for f in findings}
+
+    assert "FILE-SENSITIVE" in rule_ids
+    assert "SEC-AWS-KEY" in rule_ids
+    assert "SEC-GITHUB-TOKEN" in rule_ids
+    assert "SEC-PUBLIC-ENV-SECRET" in rule_ids
+    assert "SINK-CMD-SHELL" in rule_ids
+    assert "SINK-SQL-RAW" in rule_ids
+    assert "SINK-TLS-DISABLE" in rule_ids
+
+    # Ensure raw credentials never appear anywhere in finding evidence
+    all_evidence = "\n".join(f.evidence for f in findings)
+    assert raw_aws not in all_evidence
+    assert raw_gh not in all_evidence
+    assert all(f.location != ".env.example" or f.rule_id == "FILE-SENSITIVE" for f in findings)
+
+
+def test_audit_http_passive_checks() -> None:
+    class MockHandler(http.server.BaseHTTPRequestHandler):
+        def do_HEAD(self) -> None:
+            if self.path == "/.env":
+                self.send_response(200)
+            else:
+                self.send_response(404)
+            self.end_headers()
+
+        def do_GET(self) -> None:
+            self.send_response(200)
+            origin = self.headers.get("Origin")
+            if origin:
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Credentials", "true")
+            self.send_header("Set-Cookie", "session=abc123; Path=/")
+            self.send_header("X-Powered-By", "Express")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), MockHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        findings = audit_http(
+            f"http://127.0.0.1:{port}",
+            check_cors=True,
+            check_metafiles=True,
+            timeout=3.0,
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    rule_ids = {f.rule_id for f in findings}
+    assert "HDR-CSP" in rule_ids
+    assert "HDR-NOSNIFF" in rule_ids
+    assert "HDR-BANNER" in rule_ids
+    assert "COOKIE-FLAGS" in rule_ids
+    assert "CORS-REFLECT-CREDS" in rule_ids
+    assert "META-SENSITIVE-EXPOSED" in rule_ids
+
+
+def test_cli_repo_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "clean.py").write_text("print('hello')\n", encoding="utf-8")
+    rc = main(["repo", str(tmp_path), "--json"])
+    assert rc == 0
+    assert json.loads(capsys.readouterr().out) == []

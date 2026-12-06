@@ -1,0 +1,21 @@
+---
+description: Ethical penetration testing, security auditing, secret leak detection, OWASP WSTG/API/LLM checks, and deterministic CVSS v3.1 scoring.
+globs:
+alwaysApply: false
+---
+
+# Penetration Testing & Security Audit Skill (Cursor Adapter)
+
+When the user asks for a security audit, penetration test, secret scan, OWASP check, or vulnerability review:
+
+1. Read and follow the canonical skill guide in `.agents/skills/penetration-testing/SKILL.md` (or `~/.cursor/skills/penetration-testing/SKILL.md`).
+2. Follow all Rules of Engagement: authorized targets only, non-destructive PoCs only, **always redact raw secrets**, and never report unverified speculation as confirmed findings.
+3. Run the bundled zero-dependency Python scripts whenever auditing a repo, URL, or calculating CVSS:
+   - Repo audit: `python .agents/skills/penetration-testing/scripts/recon_audit.py repo .`
+   - Passive HTTP/CORS audit: `python .agents/skills/penetration-testing/scripts/recon_audit.py http <url> --check-cors --check-metafiles`
+   - CVSS v3.1 score: `python .agents/skills/penetration-testing/scripts/cvss_calc.py "<VECTOR>"`
+4. Cross-check findings against:
+   - `.agents/skills/penetration-testing/references/owasp-wstg-checklist.md`
+   - `.agents/skills/penetration-testing/references/api-security-checklist.md`
+   - `.agents/skills/penetration-testing/references/ai-agent-security-checklist.md`
+5. Format reports using `.agents/skills/penetration-testing/assets/templates/penetration-test-report.md`.

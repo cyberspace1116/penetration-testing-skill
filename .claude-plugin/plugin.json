@@ -1,0 +1,22 @@
+{
+  "name": "penetration-testing",
+  "displayName": "Penetration Testing & Security Audit",
+  "version": "2.0.0",
+  "description": "Zero-dependency ethical penetration testing, secret redaction, passive HTTP audit, deterministic CVSS v3.1 scoring, and OWASP WSTG/API/LLM security skill.",
+  "author": {
+    "name": "Harshit Sharma"
+  },
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "pentesting",
+    "owasp",
+    "devsecops",
+    "ai-security",
+    "mcp-security",
+    "cvss"
+  ],
+  "skills": [
+    "./skills/penetration-testing"
+  ]
+}

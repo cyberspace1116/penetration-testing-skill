@@ -1,0 +1,24 @@
+{
+  "name": "penetration-testing-marketplace",
+  "owner": {
+    "name": "Harshit Sharma"
+  },
+  "metadata": {
+    "description": "Open-source ethical penetration testing and AI/MCP security audit skill with zero-dependency Python tooling."
+  },
+  "plugins": [
+    {
+      "name": "penetration-testing",
+      "source": "./",
+      "description": "Zero-dependency ethical penetration testing, secret redaction, passive HTTP/CORS audit, deterministic CVSS v3.1 scoring, and OWASP WSTG/API/LLM checklists.",
+      "version": "2.0.0",
+      "keywords": [
+        "security",
+        "pentesting",
+        "owasp",
+        "llm-security",
+        "mcp-security"
+      ]
+    }
+  ]
+}
