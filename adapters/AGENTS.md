@@ -12,6 +12,7 @@ When performing any security review, penetration test, secret scan, or OWASP aud
 3. **Bundled Zero-Dependency Scripts:**
    - Static repo scan: `python .agents/skills/penetration-testing/scripts/recon_audit.py repo .`
    - Passive HTTP/CORS scan: `python .agents/skills/penetration-testing/scripts/recon_audit.py http <url> --check-cors --check-metafiles`
+   - Active non-destructive DAST probe: `python .agents/skills/penetration-testing/scripts/pentest_probe.py surface <url> --authorized`
    - CVSS v3.1 calculator: `python .agents/skills/penetration-testing/scripts/cvss_calc.py "<VECTOR>"`
 4. **Checklists & Template:**
    - Web (`OWASP WSTG v4.2`): `.agents/skills/penetration-testing/references/owasp-wstg-checklist.md`

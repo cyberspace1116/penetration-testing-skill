@@ -18,6 +18,7 @@ def test_required_skill_files_exist() -> None:
         SKILL_DIR / "assets" / "templates" / "penetration-test-report.md",
         SKILL_DIR / "scripts" / "cvss_calc.py",
         SKILL_DIR / "scripts" / "recon_audit.py",
+        SKILL_DIR / "scripts" / "pentest_probe.py",
     ]
     for path in expected:
         assert path.is_file(), f"Missing expected skill file: {path}"

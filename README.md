@@ -6,7 +6,7 @@
 
 # penetration-testing-skill
 
-**Ethical penetration testing playbook and zero-dependency CLI scanners for AI coding agents.**
+**Authorized penetration testing playbook, static secret redaction, passive HTTP audit, and non-destructive active DAST probes for AI coding agents.**
 
 [![CI](https://github.com/cyberspace1116/penetration-testing-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/cyberspace1116/penetration-testing-skill/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -62,7 +62,22 @@ Performs strictly read-only `GET`/`HEAD` requests to check missing security head
 python skills/penetration-testing/scripts/recon_audit.py http https://staging.example.com --check-cors --check-metafiles
 ```
 
-### 3. Deterministic CVSS v3.1 Calculator (`cvss_calc.py`)
+### 3. Non-Destructive Active Probes (`pentest_probe.py`)
+
+Verifies real exploitability safely on local or explicitly `--authorized` targets (blocks non-local probing unless `--authorized` is passed):
+
+```bash
+# Inspect JWT claims and test whether an endpoint accepts forged alg=none tokens
+python skills/penetration-testing/scripts/pentest_probe.py jwt <TOKEN> --url http://localhost:8000/api/me
+
+# Test missing auth, cross-tenant BOLA/IDOR, and HTTP TRACE
+python skills/penetration-testing/scripts/pentest_probe.py auth http://localhost:8000/api/orders/101 --token-a <TOK_A> --url-other http://localhost:8000/api/orders/102
+
+# Check exposed OpenAPI/Swagger/Actuator docs, GraphQL introspection, and Open Redirects
+python skills/penetration-testing/scripts/pentest_probe.py surface https://staging.example.com --authorized
+```
+
+### 4. Deterministic CVSS v3.1 Calculator (`cvss_calc.py`)
 
 ```bash
 python skills/penetration-testing/scripts/cvss_calc.py "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
@@ -167,8 +182,8 @@ penetration-testing-skill/
 │   ├── SKILL.md             # Canonical skill instructions
 │   ├── assets/templates/    # Markdown report template
 │   ├── references/          # OWASP WSTG, API Top 10, and LLM/MCP checklists
-│   └── scripts/             # Zero-dependency recon_audit.py & cvss_calc.py
-├── tests/                   # 21 pytest unit & integrity tests
+│   └── scripts/             # Zero-dependency recon_audit.py, pentest_probe.py & cvss_calc.py
+├── tests/                   # Automated pytest unit & integrity suites
 ├── install.ps1              # Windows multi-IDE installer
 └── install.sh               # macOS/Linux multi-IDE installer
 ```
@@ -182,7 +197,7 @@ pip install pytest
 pytest -v
 ```
 
-21 automated tests validate CVSS v3.1 math edge cases, secret redaction guarantees, passive HTTP/CORS checks against a local mock server, plugin manifests, and markdown link integrity.
+Automated tests validate CVSS v3.1 math edge cases, secret redaction guarantees, SAST false-positive filtering, passive HTTP/CORS checks, active JWT/IDOR/Open-Redirect probes against a local mock server, plugin manifests, and markdown link integrity.
 
 ---
 

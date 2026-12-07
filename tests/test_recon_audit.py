@@ -32,6 +32,18 @@ def test_scan_repo_detects_and_redacts_secrets_and_sinks(tmp_path: Path) -> None
             'subprocess.run(user_cmd, shell=True)',
             'cursor.execute(f"SELECT * FROM users WHERE id = {uid}")',
             'requests.get("https://example.com", verify=False)',
+            'requests.get(request.args.get("url"))',
+            'jwt.decode(tok, options={"verify_signature": False})',
+            'open(os.path.join("/tmp", request.args["f"]))',
+        ]),
+        encoding="utf-8",
+    )
+    (tmp_path / "ui.js").write_text(
+        "\n".join([
+            'tbody.innerHTML = "";',
+            'svg.innerHTML = \'<path d="M1 12z"/>\';',
+            'row.innerHTML = `<td>${userName}</td>`;',
+            "db.users.find(req.body);",
         ]),
         encoding="utf-8",
     )
@@ -46,6 +58,14 @@ def test_scan_repo_detects_and_redacts_secrets_and_sinks(tmp_path: Path) -> None
     assert "SINK-CMD-SHELL" in rule_ids
     assert "SINK-SQL-RAW" in rule_ids
     assert "SINK-TLS-DISABLE" in rule_ids
+    assert "SINK-SSRF" in rule_ids
+    assert "SINK-JWT-WEAK" in rule_ids
+    assert "SINK-PATH-TRAVERSAL" in rule_ids
+    assert "SINK-NOSQL-RAW" in rule_ids
+
+    # Static innerHTML resets/literals must not fire; only dynamic row.innerHTML fires
+    dom_xss_lines = [f.line for f in findings if f.rule_id == "SINK-DOM-XSS"]
+    assert dom_xss_lines == [3]
 
     # Ensure raw credentials never appear anywhere in finding evidence
     all_evidence = "\n".join(f.evidence for f in findings)

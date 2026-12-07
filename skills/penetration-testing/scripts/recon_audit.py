@@ -225,7 +225,7 @@ SINK_RULES: tuple[PatternRule, ...] = (
         severity="MEDIUM",
         cwe="CWE-79",
         title="Potential DOM XSS Sink (dangerouslySetInnerHTML / innerHTML / document.write)",
-        pattern=re.compile(r"(?:dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write\s*\()"),
+        pattern=re.compile(r"(?:dangerouslySetInnerHTML\s*[=:]|\.innerHTML\s*=|document\.write\s*\()"),
         recommendation="Render escaped JSX/textContent or sanitize HTML strictly with DOMPurify before insertion.",
         code_only=True,
     ),
@@ -238,6 +238,50 @@ SINK_RULES: tuple[PatternRule, ...] = (
             r"(?:\$queryRawUnsafe\(|\.execute\(\s*f[\"']|\.execute\([^)]*\+\s*[A-Za-z_]|knex\.raw\([^)]*\$\{)"
         ),
         recommendation="Use bound parameterized queries ($queryRaw tagged template or cursor.execute(sql, params)).",
+        code_only=True,
+    ),
+    PatternRule(
+        rule_id="SINK-NOSQL-RAW",
+        severity="HIGH",
+        cwe="CWE-943",
+        title="Potential NoSQL Injection Sink (unvalidated request object or $where)",
+        pattern=re.compile(
+            r"(?:\.(?:find|findOne|findOneAndUpdate|updateOne|deleteOne)\(\s*(?:req\.body|request\.(?:json|data|form))|\$where\s*:)"
+        ),
+        recommendation="Validate and allowlist query fields with Zod/Pydantic and sanitize MongoDB operator keys ($ne, $gt, $where).",
+        code_only=True,
+    ),
+    PatternRule(
+        rule_id="SINK-SSRF",
+        severity="HIGH",
+        cwe="CWE-918",
+        title="Potential SSRF Sink (request input passed directly to HTTP client)",
+        pattern=re.compile(
+            r"(?:requests\.(?:get|post|put|request)|httpx\.(?:get|post)|fetch|axios\.(?:get|post))\(\s*(?:req\.(?:query|body|params)|request\.(?:args|form|json|GET|POST))"
+        ),
+        recommendation="Validate destination against an allowlist of hosts/schemes and block private/loopback/metadata IPs after DNS resolution.",
+        code_only=True,
+    ),
+    PatternRule(
+        rule_id="SINK-JWT-WEAK",
+        severity="CRITICAL",
+        cwe="CWE-347",
+        title="JWT Signature Verification Disabled or 'none' Algorithm Allowed",
+        pattern=re.compile(
+            r"(?:[\"']verify_signature[\"']\s*:\s*False|verify_signature\s*=\s*False|algorithms\s*=\s*\[[^\]]*[\"']none[\"']|jwt\.decode\([^)]*verify\s*=\s*False)"
+        ),
+        recommendation="Enforce strict signature verification and specify an explicit asymmetric/HMAC algorithm allowlist (never 'none').",
+        code_only=True,
+    ),
+    PatternRule(
+        rule_id="SINK-PATH-TRAVERSAL",
+        severity="HIGH",
+        cwe="CWE-22",
+        title="Potential Path Traversal Sink (request input in file path operation)",
+        pattern=re.compile(
+            r"(?:os\.path\.join|path\.join|send_file|sendFile|readFileSync|open)\([^)]*(?:req\.(?:query|params|body)|request\.(?:args|form|files))"
+        ),
+        recommendation="Resolve canonical path (Path.resolve / path.resolve) and verify it stays strictly within the intended base directory.",
         code_only=True,
     ),
     PatternRule(
@@ -268,6 +312,20 @@ HIGH_ENTROPY_ASSIGN = re.compile(
 PLACEHOLDER_RE = re.compile(r"(?i)(example|placeholder|changeme|your[_-]|dummy|test[_-]|redacted|xxxx|\*{4})")
 CODE_FILE_EXTS = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".php", ".go", ".rb", ".java"}
 SENSITIVE_FILENAMES = {".env", ".env.local", ".env.production", ".env.development", "id_rsa", "id_ed25519"}
+
+
+STATIC_INNERHTML_RE = re.compile(
+    r"""\.innerHTML\s*=\s*(?:"[^"]*"|'[^']*'|`[^`$]*`)\s*;?\s*$"""
+)
+
+
+def _is_benign_dom_sink(rule_id: str, line: str) -> bool:
+    """Ignore empty resets or static single-line string literals assigned to innerHTML."""
+    if rule_id != "SINK-DOM-XSS":
+        return False
+    if "dangerouslySetInnerHTML" in line or "document.write" in line:
+        return False
+    return bool(STATIC_INNERHTML_RE.search(line))
 
 
 def iter_candidate_files(root: Path) -> Iterable[Path]:
@@ -365,7 +423,7 @@ def scan_repo(root: Path) -> list[Finding]:
                 and not stripped.startswith(("#", "//", "*", "title=", "recommendation=", "pattern="))
             ):
                 for rule in SINK_RULES:
-                    if rule.pattern.search(line):
+                    if rule.pattern.search(line) and not _is_benign_dom_sink(rule.rule_id, stripped):
                         findings.append(
                             Finding(
                                 rule_id=rule.rule_id,
@@ -462,6 +520,20 @@ def audit_http(
                     recommendation=f"Strip the '{banner}' header at reverse-proxy/framework level.",
                 )
             )
+    server_hdr = headers.get("server", "")
+    if server_hdr and re.search(r"/\d+\.\d+", server_hdr):
+        findings.append(
+            Finding(
+                rule_id="HDR-SERVER-VERSION",
+                severity="LOW",
+                cwe="CWE-200",
+                title="Web Server Version Exposed in 'Server' Header",
+                location=url,
+                line=None,
+                evidence=f"server: {server_hdr}",
+                recommendation="Configure server tokens to minimal/off (e.g. 'server_tokens off;' in nginx).",
+            )
+        )
 
     for cookie in cookies:
         low = cookie.lower()

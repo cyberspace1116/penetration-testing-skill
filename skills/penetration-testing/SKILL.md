@@ -35,6 +35,10 @@ Use these bundled assets directly rather than inventing formats from scratch:
 - **Static & Passive Recon Script (Zero Dependencies):** `python scripts/recon_audit.py`
   - Codebase audit: `python scripts/recon_audit.py repo <path> [--json]`
   - Live passive HTTP header/CORS audit: `python scripts/recon_audit.py http <url> [--check-cors] [--check-metafiles] [--json]`
+- **Non-Destructive Active DAST Probe:** `python scripts/pentest_probe.py` (enforces `--authorized` on non-localhost targets)
+  - JWT structural & `alg=none` check: `python scripts/pentest_probe.py jwt <token> [--url <endpoint>] [--authorized]`
+  - Auth boundary, BOLA/IDOR & TRACE check: `python scripts/pentest_probe.py auth <url> [--token-a <tok>] [--url-other <url>] [--authorized]`
+  - Surface, GraphQL introspection & Open Redirect probe: `python scripts/pentest_probe.py surface <base_url> [--authorized]`
 - **Deterministic CVSS v3.1 Calculator:** `python scripts/cvss_calc.py "<VECTOR>"` (never estimate CVSS scores mentally — always compute them with `cvss_calc.py`).
 
 ---
@@ -61,7 +65,8 @@ Use these bundled assets directly rather than inventing formats from scratch:
   3. Inspect auth middleware, tenant isolation (`userId` / `orgId` filters), and dependency lockfiles (`npm audit`, `pip-audit`, `trivy`).
 - **Graybox / Blackbox (Running App / Staging URL):**
   1. Run `python scripts/recon_audit.py http <url> --check-cors --check-metafiles` for passive headers, cookies, CORS, and metadata files.
-  2. Map authenticated vs. unauthenticated endpoints and test BOLA/IDOR, BFLA, rate limits, and business logic with test accounts.
+  2. Run `python scripts/pentest_probe.py surface <url> --authorized` and `pentest_probe.py auth` / `jwt` to test authentication boundaries, BOLA/IDOR, JWT `alg=none`, GraphQL introspection, and open redirects.
+  3. Test remaining rate-limit and business-logic edge cases with test accounts.
 
 ---
 
