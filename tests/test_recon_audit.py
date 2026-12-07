@@ -40,9 +40,10 @@ def test_scan_repo_detects_and_redacts_secrets_and_sinks(tmp_path: Path) -> None
     )
     (tmp_path / "ui.js").write_text(
         "\n".join([
-            'tbody.innerHTML = "";',
+            'tbody.innerHTML = ""; // clear table',
             'svg.innerHTML = \'<path d="M1 12z"/>\';',
             'row.innerHTML = `<td>${userName}</td>`;',
+            'msg.innerHTML = "<b>" + userName;',
             "db.users.find(req.body);",
         ]),
         encoding="utf-8",
@@ -63,9 +64,10 @@ def test_scan_repo_detects_and_redacts_secrets_and_sinks(tmp_path: Path) -> None
     assert "SINK-PATH-TRAVERSAL" in rule_ids
     assert "SINK-NOSQL-RAW" in rule_ids
 
-    # Static innerHTML resets/literals must not fire; only dynamic row.innerHTML fires
+    # Static innerHTML resets/literals (even with inline comments) must not fire;
+    # only dynamic template interpolation and '+' concatenation fire.
     dom_xss_lines = [f.line for f in findings if f.rule_id == "SINK-DOM-XSS"]
-    assert dom_xss_lines == [3]
+    assert dom_xss_lines == [3, 4]
 
     # Ensure raw credentials never appear anywhere in finding evidence
     all_evidence = "\n".join(f.evidence for f in findings)

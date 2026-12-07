@@ -315,7 +315,7 @@ SENSITIVE_FILENAMES = {".env", ".env.local", ".env.production", ".env.developmen
 
 
 STATIC_INNERHTML_RE = re.compile(
-    r"""\.innerHTML\s*=\s*(?:"[^"]*"|'[^']*'|`[^`$]*`)\s*;?\s*$"""
+    r"""\.innerHTML\s*=\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`$\\])*`)\s*(?!\s*\+)"""
 )
 
 
