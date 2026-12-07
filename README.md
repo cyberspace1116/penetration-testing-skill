@@ -35,7 +35,7 @@ This skill separates deterministic analysis from LLM reasoning:
 
 ### 1. Static Repository & Secret Scan (`recon_audit.py repo`)
 
-Detects leaked API keys (AWS, OpenAI/Anthropic, Google/Gemini, GitHub, Stripe, DB URIs, `NEXT_PUBLIC_*`/`VITE_*` client exposures, high-entropy assignments), sensitive files (`.env`, `.pem`, `.key`), and dangerous code sinks (`shell=True`, raw SQL interpolation, `eval`, `pickle`/`yaml.load`, DOM XSS, TLS `verify=False`, weak hashes).
+Detects leaked API keys (AWS, OpenAI/Anthropic, Google/Gemini, GitHub, Stripe, DB URIs, `NEXT_PUBLIC_*`/`VITE_*` client exposures, high-entropy assignments), sensitive files (`.env`, `.pem`, `.key`), and dangerous code sinks (`shell=True`, raw SQL/NoSQL, SSRF, `jwt.decode` verification bypass, path traversal, `eval`, `pickle`/`yaml.load`, DOM XSS, TLS `verify=False`, weak hashes).
 
 ```bash
 python skills/penetration-testing/scripts/recon_audit.py repo ./target-project

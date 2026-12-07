@@ -32,6 +32,7 @@ def test_scan_repo_detects_and_redacts_secrets_and_sinks(tmp_path: Path) -> None
             'subprocess.run(user_cmd, shell=True)',
             'cursor.execute(f"SELECT * FROM users WHERE id = {uid}")',
             'requests.get("https://example.com", verify=False)',
+            'requests.get("https://admin:SecretPass123@db.local", verify=False)',
             'requests.get(request.args.get("url"))',
             'jwt.decode(tok, options={"verify_signature": False})',
             'open(os.path.join("/tmp", request.args["f"]))',
@@ -69,10 +70,11 @@ def test_scan_repo_detects_and_redacts_secrets_and_sinks(tmp_path: Path) -> None
     dom_xss_lines = [f.line for f in findings if f.rule_id == "SINK-DOM-XSS"]
     assert dom_xss_lines == [3, 4]
 
-    # Ensure raw credentials never appear anywhere in finding evidence
+    # Ensure raw credentials never appear anywhere in finding evidence (even inside sink snippets)
     all_evidence = "\n".join(f.evidence for f in findings)
     assert raw_aws not in all_evidence
     assert raw_gh not in all_evidence
+    assert "SecretPass123" not in all_evidence
     assert all(f.location != ".env.example" or f.rule_id == "FILE-SENSITIVE" for f in findings)
 
 
@@ -81,11 +83,20 @@ def test_audit_http_passive_checks() -> None:
         def do_HEAD(self) -> None:
             if self.path == "/.env":
                 self.send_response(200)
+            elif self.path == "/.git/HEAD":
+                # SPA/auth-wall redirect must NOT false-positive as exposed .git/HEAD
+                self.send_response(302)
+                self.send_header("Location", "/login")
             else:
                 self.send_response(404)
             self.end_headers()
 
         def do_GET(self) -> None:
+            if self.path == "/login":
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"login")
+                return
             self.send_response(200)
             origin = self.headers.get("Origin")
             if origin:
@@ -93,6 +104,7 @@ def test_audit_http_passive_checks() -> None:
                 self.send_header("Access-Control-Allow-Credentials", "true")
             self.send_header("Set-Cookie", "session=abc123; Path=/")
             self.send_header("X-Powered-By", "Express")
+            self.send_header("Server", "Apache/2.4.49")
             self.end_headers()
             self.wfile.write(b"ok")
 
@@ -118,9 +130,12 @@ def test_audit_http_passive_checks() -> None:
     assert "HDR-CSP" in rule_ids
     assert "HDR-NOSNIFF" in rule_ids
     assert "HDR-BANNER" in rule_ids
+    assert "HDR-SERVER-VERSION" in rule_ids
     assert "COOKIE-FLAGS" in rule_ids
     assert "CORS-REFLECT-CREDS" in rule_ids
-    assert "META-SENSITIVE-EXPOSED" in rule_ids
+    exposed_meta = [f for f in findings if f.rule_id == "META-SENSITIVE-EXPOSED"]
+    assert len(exposed_meta) == 1
+    assert exposed_meta[0].location.endswith("/.env")
 
 
 def test_cli_repo_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

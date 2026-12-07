@@ -100,6 +100,15 @@ def redact_secret(value: str) -> str:
     return f"{cleaned[:4]}****{cleaned[-4:]}"
 
 
+def scrub_secrets(text: str) -> str:
+    """Redact any secret patterns inside a generic code-sink evidence snippet."""
+    scrubbed = text
+    for rule in SECRET_RULES:
+        if rule.redact:
+            scrubbed = rule.pattern.sub(lambda m: redact_secret(m.group(0)), scrubbed)
+    return scrubbed
+
+
 def shannon_entropy(text: str) -> float:
     """Compute Shannon entropy (bits per character) for secret-assignment heuristics."""
     if not text:
@@ -175,6 +184,17 @@ SECRET_RULES: tuple[PatternRule, ...] = (
             r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:\s/]+:[^@\s]{4,}@[^\s\"']+"
         ),
         recommendation="Inject database credentials via environment variables rather than committing URIs.",
+        redact=True,
+    ),
+    PatternRule(
+        rule_id="SEC-HTTP-URI-CREDS",
+        severity="HIGH",
+        cwe="CWE-798",
+        title="HTTP/AMQP URI with Embedded Credentials",
+        pattern=re.compile(
+            r"\b(?:https?|amqp)://[^:\s/]+:[^@\s]{4,}@[^\s\"']+"
+        ),
+        recommendation="Pass credentials via Authorization headers or environment variables instead of inline URLs.",
         redact=True,
     ),
     PatternRule(
@@ -432,12 +452,19 @@ def scan_repo(root: Path) -> list[Finding]:
                                 title=rule.title,
                                 location=rel,
                                 line=lineno,
-                                evidence=stripped[:140],
+                                evidence=scrub_secrets(stripped[:140]),
                                 recommendation=rule.recommendation,
                             )
                         )
 
     return findings
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Prevent urllib from automatically following 3xx responses during passive checks."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        return None
 
 
 def _safe_fetch(
@@ -446,22 +473,27 @@ def _safe_fetch(
     method: str = "GET",
     headers: dict[str, str] | None = None,
     timeout: float = 8.0,
-) -> tuple[int, dict[str, str], list[str]]:
-    """Perform a single passive HTTP request returning status, lowercased headers, and Set-Cookie list."""
+    follow_redirects: bool = True,
+) -> tuple[int, dict[str, str], list[str], str]:
+    """Perform a single passive HTTP request returning status, lowercased headers, Set-Cookie list, and final URL."""
     req_headers = {"User-Agent": USER_AGENT}
     if headers:
         req_headers.update(headers)
     req = urllib.request.Request(url, method=method, headers=req_headers)
     ctx = ssl.create_default_context()
+    handlers: list[urllib.request.BaseHandler] = [urllib.request.HTTPSHandler(context=ctx)]
+    if not follow_redirects:
+        handlers.insert(0, _NoRedirectHandler())
+    opener = urllib.request.build_opener(*handlers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             raw_headers = {k.lower(): v for k, v in resp.headers.items()}
             cookies = resp.headers.get_all("Set-Cookie") or []
-            return resp.status, raw_headers, cookies
+            return resp.status, raw_headers, cookies, resp.geturl()
     except urllib.error.HTTPError as err:
         raw_headers = {k.lower(): v for k, v in err.headers.items()} if err.headers else {}
         cookies = err.headers.get_all("Set-Cookie") if err.headers else []
-        return err.code, raw_headers, cookies or []
+        return err.code, raw_headers, cookies or [], err.geturl()
 
 
 def audit_http(
@@ -476,7 +508,8 @@ def audit_http(
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise ValueError(f"URL must be valid http:// or https:// URL: '{url}'")
 
-    status, headers, cookies = _safe_fetch(url, timeout=timeout)
+    status, headers, cookies, final_url = _safe_fetch(url, timeout=timeout)
+    final_scheme = urllib.parse.urlparse(final_url).scheme
     findings: list[Finding] = []
 
     expected_headers = [
@@ -488,7 +521,7 @@ def audit_http(
     ]
     csp = headers.get("content-security-policy", "")
     for hdr_name, rule_id, sev, cwe, title in expected_headers:
-        if hdr_name == "strict-transport-security" and parsed.scheme != "https":
+        if hdr_name == "strict-transport-security" and final_scheme != "https":
             continue
         if hdr_name == "x-frame-options" and "frame-ancestors" in csp.lower():
             continue
@@ -543,7 +576,7 @@ def audit_http(
             for flag in ("httponly", "samesite")
             if flag not in low
         ]
-        if parsed.scheme == "https" and "secure" not in low:
+        if final_scheme == "https" and "secure" not in low:
             missing_flags.append("secure")
         if missing_flags:
             findings.append(
@@ -561,10 +594,11 @@ def audit_http(
 
     if check_cors:
         evil_origin = "https://evil.example"
-        _, cors_headers, _ = _safe_fetch(
+        _, cors_headers, _, _ = _safe_fetch(
             url,
             headers={"Origin": evil_origin},
             timeout=timeout,
+            follow_redirects=False,
         )
         acao = cors_headers.get("access-control-allow-origin", "")
         acac = cors_headers.get("access-control-allow-credentials", "").lower() == "true"
@@ -603,7 +637,12 @@ def audit_http(
             ("/robots.txt", "INFO", "robots.txt present (inspect manually for sensitive disallowed paths)"),
         ):
             try:
-                m_status, _, _ = _safe_fetch(base + path, method="HEAD", timeout=timeout)
+                m_status, _, _, _ = _safe_fetch(
+                    base + path,
+                    method="HEAD",
+                    timeout=timeout,
+                    follow_redirects=False,
+                )
             except urllib.error.URLError:
                 continue
             if path in {"/.git/HEAD", "/.env"} and m_status == 200:
