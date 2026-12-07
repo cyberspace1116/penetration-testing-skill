@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0%20External-brightgreen.svg)](#cli-tools-usage)
-[![Tests](https://img.shields.io/badge/Tests-19%20Passing-success.svg)](#running-tests)
+[![CI](https://github.com/cyberspace1116/penetration-testing-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/cyberspace1116/penetration-testing-skill/actions/workflows/ci.yml)
 [![OWASP](https://img.shields.io/badge/Standards-OWASP%20WSTG%20%7C%20API%20%7C%20LLM-red.svg)](#what-it-audits)
 
 **Turn any AI coding agent into a zero-dependency ethical penetration tester — catches hardcoded secrets, dangerous sinks, CORS/header leaks, and AI/MCP agent risks *without* leaking raw keys into LLM context.**
@@ -35,7 +35,7 @@ Supports **every major AI IDE & CLI coding agent** out of the box via the Open A
 | **Auto-redacts secrets before AI reads output** | No | No | **Yes (`AKIA****MPLE`)** |
 | **Deterministic CVSS v3.1 Calculator (FIRST.org spec)** | Agent guesses | Rarely | **Yes (`cvss_calc.py`)** |
 | **AI / LLM & MCP Tool Poisoning Audit** | Rare | No | **Yes (OWASP LLM Top 10)** |
-| **Verified with `pytest` CI** | No | Rare | **Yes (19 tests)** |
+| **Verified with `pytest` CI** | No | Rare | **Yes (21 tests)** |
 
 ---
 
