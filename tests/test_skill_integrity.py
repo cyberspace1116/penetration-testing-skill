@@ -67,3 +67,5 @@ def test_ide_adapters_exist_and_reference_skill() -> None:
         content = path.read_text(encoding="utf-8")
         assert "SKILL.md" in content
         assert "recon_audit.py" in content
+
+    assert (REPO_ROOT / "assets" / "banner.svg").is_file()

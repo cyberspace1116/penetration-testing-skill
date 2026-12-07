@@ -1,52 +1,48 @@
-# Penetration Testing Agent Skill (`penetration-testing`)
+<div align="center">
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0%20External-brightgreen.svg)](#cli-tools-usage)
+<img src="assets/banner.svg" alt="Penetration Testing Agent Skill" width="100%" />
+
+<br /><br />
+
+# penetration-testing-skill
+
+**Ethical penetration testing playbook and zero-dependency CLI scanners for AI coding agents.**
+
 [![CI](https://github.com/cyberspace1116/penetration-testing-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/cyberspace1116/penetration-testing-skill/actions/workflows/ci.yml)
-[![OWASP](https://img.shields.io/badge/Standards-OWASP%20WSTG%20%7C%20API%20%7C%20LLM-red.svg)](#what-it-audits)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/downloads/)
 
-**Turn any AI coding agent into a zero-dependency ethical penetration tester — catches hardcoded secrets, dangerous sinks, CORS/header leaks, and AI/MCP agent risks *without* leaking raw keys into LLM context.**
+[Quickstart](#quickstart) · [CLI Scanners](#cli-scanners) · [IDE Support](#ide--agent-support) · [Checklists](#checklists--standards) · [Security Policy](SECURITY.md)
 
-Supports **every major AI IDE & CLI coding agent** out of the box via the Open Agent Skills standard (`SKILL.md`), Claude Plugin manifests, `AGENTS.md`, and dedicated IDE rule adapters.
-
----
-
-## Supported AI IDEs & Agents
-
-| AI IDE / Agent | Support Method | Install Target |
-| :--- | :--- | :--- |
-| **Antigravity** | Native `SKILL.md` | `~/.gemini/config/skills/penetration-testing` |
-| **Claude Code** | Native `SKILL.md` + `.claude-plugin` | `~/.claude/skills/penetration-testing` or `/plugin marketplace add` |
-| **Cursor** | Global Skill + `.mdc` Rule Adapter | `~/.cursor/skills/` + `.cursor/rules/penetration-testing.mdc` |
-| **Windsurf** | Global Skill + Windsurf Rule Adapter | `~/.codeium/windsurf/skills/` + `.windsurf/rules/penetration-testing.md` |
-| **GitHub Copilot (VS Code)** | `.instructions.md` Adapter | `.github/instructions/penetration-testing.instructions.md` |
-| **OpenAI Codex CLI** | Universal `.agents/skills` + `AGENTS.md` | `~/.codex/skills/` & `~/.agents/skills/` |
-| **Gemini CLI / OpenCode / Amp / Goose** | Universal `.agents/skills` + `AGENTS.md` | `~/.agents/skills/penetration-testing` |
-| **Cline / Roo Code / Zed / Trae** | Rules + `AGENTS.md` Adapter | `.clinerules/`, `.roo/rules/`, `AGENTS.md` |
+</div>
 
 ---
 
-## Why This Exists (vs. Other Pentest Skills)
+## Design Principles
 
-| Feature | Static Prompt Skills | Kali-Dependent Skills | `penetration-testing` v2.0 |
-| :--- | :---: | :---: | :---: |
-| **Zero external dependencies (Stdlib Python only)** | N/A | Requires Kali/200+ tools | **Yes (Win / Mac / Linux)** |
-| **Auto-redacts secrets before AI reads output** | No | No | **Yes (`AKIA****MPLE`)** |
-| **Deterministic CVSS v3.1 Calculator (FIRST.org spec)** | Agent guesses | Rarely | **Yes (`cvss_calc.py`)** |
-| **AI / LLM & MCP Tool Poisoning Audit** | Rare | No | **Yes (OWASP LLM Top 10)** |
-| **Verified with `pytest` CI** | No | Rare | **Yes (21 tests)** |
+Most AI security prompts have three practical flaws: they echo raw credentials straight back into the model's context window, guess CVSS severity scores instead of calculating them, or depend on heavy Kali Linux toolchains.
+
+This skill separates deterministic analysis from LLM reasoning:
+
+1. **Redact before context:** `recon_audit.py` scans locally and masks matched secrets (`AKIA****MPLE`) before printing findings, keeping raw credentials out of chat transcripts and telemetry.
+2. **Deterministic CVSS v3.1:** `cvss_calc.py` implements the FIRST.org CVSS v3.1 Roundup specification so severity scores are computed mathematically, not estimated.
+3. **Zero runtime dependencies:** Every script uses the Python 3.10+ standard library only and runs identically on Windows, macOS, and Linux.
+4. **Evidence over speculation:** `SKILL.md` enforces source-to-sink code traces or benign non-destructive PoCs before any finding can be marked confirmed.
 
 ---
 
-## Real CLI Output Demo
+## CLI Scanners
 
-### 1. Static Repo & Secret Audit (Secrets Auto-Redacted)
+### 1. Static Repository & Secret Scan (`recon_audit.py repo`)
+
+Detects leaked API keys (AWS, OpenAI/Anthropic, Google/Gemini, GitHub, Stripe, DB URIs, `NEXT_PUBLIC_*`/`VITE_*` client exposures, high-entropy assignments), sensitive files (`.env`, `.pem`, `.key`), and dangerous code sinks (`shell=True`, raw SQL interpolation, `eval`, `pickle`/`yaml.load`, DOM XSS, TLS `verify=False`, weak hashes).
+
 ```bash
-$ python skills/penetration-testing/scripts/recon_audit.py repo ./my-app
+python skills/penetration-testing/scripts/recon_audit.py repo ./target-project
 ```
+
 ```markdown
-# Recon Audit Summary — `./my-app`
+# Recon Audit Summary — `./target-project`
 
 **Findings:** 4 (Critical: 1, High: 2, Medium: 1, Low: 0, Info: 0)
 
@@ -58,10 +54,20 @@ $ python skills/penetration-testing/scripts/recon_audit.py repo ./my-app
 | MEDIUM | `FILE-SENSITIVE` | CWE-200 | `.env` | `File '.env' exists in workspace (verify .gitignore & git history)` |
 ```
 
-### 2. Deterministic CVSS v3.1 Calculator
+### 2. Passive HTTP Header, Cookie & CORS Audit (`recon_audit.py http`)
+
+Performs strictly read-only `GET`/`HEAD` requests to check missing security headers (`HSTS`, `CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), exposed technology banners, cookie flags (`HttpOnly`, `Secure`, `SameSite`), arbitrary `Origin` CORS reflection with credentials, and public `/.env` or `/.git/HEAD` exposure.
+
 ```bash
-$ python skills/penetration-testing/scripts/cvss_calc.py "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
+python skills/penetration-testing/scripts/recon_audit.py http https://staging.example.com --check-cors --check-metafiles
 ```
+
+### 3. Deterministic CVSS v3.1 Calculator (`cvss_calc.py`)
+
+```bash
+python skills/penetration-testing/scripts/cvss_calc.py "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
+```
+
 ```text
 Vector:         CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
 Base Score:     7.5 (HIGH)
@@ -69,119 +75,117 @@ Impact:         3.60
 Exploitability: 3.89
 ```
 
+Append `--json` to any command above for machine-readable CI output.
+
 ---
 
-## 10-Second Install
+## Quickstart
 
-### Universal CLI (`skills.sh` — 30+ Agents)
+### Via `skills` CLI (30+ Coding Agents)
+
 ```bash
 npx skills add https://github.com/cyberspace1116/penetration-testing-skill --skill penetration-testing
 ```
 
-### Claude Code Plugin Marketplace
+### Via Claude Code Plugin Marketplace
+
 ```text
 /plugin marketplace add cyberspace1116/penetration-testing-skill
 /plugin install penetration-testing@penetration-testing-marketplace
 ```
 
-### Windows (PowerShell — Multi-IDE Auto-Detect)
+### Via Cross-IDE Installer
+
+<details>
+<summary><b>Windows (PowerShell)</b></summary>
+
 ```powershell
 git clone https://github.com/cyberspace1116/penetration-testing-skill.git
 cd penetration-testing-skill
 
-# Install globally to Antigravity, Claude Code, .agents, and any detected IDE
+# Auto-detect installed AI IDEs and install globally
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 
-# Force-install globally across ALL 9 IDE directories (Cursor, Windsurf, Codex, Roo, Cline, OpenCode, etc.)
+# Force-install globally across all 9 supported IDE directories
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -All
 
-# Install into a specific project (adds .agents/skills + Cursor/Windsurf/Copilot/Cline/Roo rules + AGENTS.md)
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Project C:\path\to\your-project
+# Install skill + IDE rules into a specific project repository
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Project C:\path\to\project
 ```
 
-### macOS / Linux (Multi-IDE Auto-Detect)
+</details>
+
+<details>
+<summary><b>macOS / Linux (Bash)</b></summary>
+
 ```bash
 git clone https://github.com/cyberspace1116/penetration-testing-skill.git
 cd penetration-testing-skill
 chmod +x install.sh
 
 ./install.sh                         # Auto-detect installed IDEs
-./install.sh --all                   # Force-install globally for all IDEs
-./install.sh --project /path/to/repo # Install adapters + skill into a project
+./install.sh --all                   # Force-install globally across all IDEs
+./install.sh --project /path/to/repo # Install skill + IDE rules into a repo
 ```
 
----
-
-## What It Audits
-
-- **7-Phase Lifecycle:** Scoping & Recon -> STRIDE Threat Modeling -> Audit Playbooks -> Non-Destructive PoC -> CVSS v3.1 Impact -> Defense-in-Depth Patch + Regression Test -> Retesting & Report.
-- **Whitebox Code Audit:** Hardcoded keys (AWS, OpenAI/Anthropic, Google/Gemini, GitHub, Stripe, DB URIs), high-entropy assignments, `NEXT_PUBLIC_*` / `VITE_*` leaks, SQL/NoSQL/CMDi sinks, `eval`/`pickle`/`yaml.load`, DOM XSS, TLS `verify=False`, weak hashes.
-- **Passive HTTP Audit (`--check-cors --check-metafiles`):** HSTS, CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, server tech banners, cookie flags (`HttpOnly`, `Secure`, `SameSite`), CORS origin reflection with credentials, and exposed `/.env` or `/.git/HEAD`.
-- **Modern Web & API Playbooks:** IDOR/BOLA, BFLA, JWT `alg: none`, OAuth `state`/`redirect_uri`, SSRF (cloud metadata + DNS rebinding), Race Conditions (TOCTOU), File Uploads, and Webhook HMAC verification.
-- **AI, LLM & MCP Agent Security:** Prompt injection, indirect retrieval injection, secret leakage into LLM context, MCP tool poisoning, excessive agency, and Denial of Wallet.
+</details>
 
 ---
 
-## CLI Tools Usage
+## IDE & Agent Support
 
-```bash
-# Static codebase & secret scan
-python skills/penetration-testing/scripts/recon_audit.py repo /path/to/project [--json]
-
-# Passive HTTP header, cookie, CORS & metafile scan
-python skills/penetration-testing/scripts/recon_audit.py http https://staging.example.com --check-cors --check-metafiles [--json]
-
-# Exact CVSS v3.1 base score calculation
-python skills/penetration-testing/scripts/cvss_calc.py "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N" [--json]
-```
+| Client | Mechanism | Target Path |
+| :--- | :--- | :--- |
+| **Antigravity** | Native `SKILL.md` | `~/.gemini/config/skills/penetration-testing` |
+| **Claude Code** | `SKILL.md` + `.claude-plugin` | `~/.claude/skills/penetration-testing` |
+| **Cursor** | Global skill + `.mdc` rule | `~/.cursor/skills/`, `.cursor/rules/penetration-testing.mdc` |
+| **Windsurf** | Global skill + Windsurf rule | `~/.codeium/windsurf/skills/`, `.windsurf/rules/penetration-testing.md` |
+| **GitHub Copilot** | Custom instructions | `.github/instructions/penetration-testing.instructions.md` |
+| **Codex CLI / OpenCode / Gemini CLI** | Open Agent Skills + `AGENTS.md` | `~/.codex/skills/`, `~/.agents/skills/` |
+| **Cline / Roo Code / Zed / Trae** | Rules + `AGENTS.md` | `.clinerules/`, `.roo/rules/`, `AGENTS.md` |
 
 ---
 
-## Repository Structure
+## Checklists & Standards
+
+- [SKILL.md](skills/penetration-testing/SKILL.md): 7-phase assessment lifecycle (Scoping, STRIDE Threat Modeling, Audit Playbooks, Non-Destructive PoC, CVSS v3.1, Patch + Regression Test, Retesting).
+- [OWASP WSTG v4.2 Checklist](skills/penetration-testing/references/owasp-wstg-checklist.md): Covers `WSTG-INFO` through `WSTG-APIT`, including Next.js/SSR leaks, TOCTOU race conditions, and WebSockets.
+- [OWASP API Top 10 (2023)](skills/penetration-testing/references/api-security-checklist.md): BOLA/IDOR, BFLA, mass assignment, SSRF, and webhook HMAC verification.
+- [AI & MCP Security Checklist](skills/penetration-testing/references/ai-agent-security-checklist.md): OWASP LLM Top 10, indirect prompt injection, MCP tool poisoning, excessive agency, and credential leakage.
+- [Report Template](skills/penetration-testing/assets/templates/penetration-test-report.md): Executive summary, technical findings, PoCs, patch diffs, and retest matrix.
+
+---
+
+## Repository Layout
 
 ```text
 penetration-testing-skill/
-├── .claude-plugin/
-│   ├── plugin.json
-│   └── marketplace.json
-├── adapters/
-│   ├── AGENTS.md
-│   ├── copilot/penetration-testing.instructions.md
-│   ├── cursor/penetration-testing.mdc
-│   └── windsurf/penetration-testing.md
+├── .claude-plugin/          # Claude Code plugin & marketplace manifests
+├── adapters/                # Cursor (.mdc), Windsurf, Copilot, and AGENTS.md adapters
+├── assets/                  # Project SVG architecture banner
 ├── skills/penetration-testing/
-│   ├── SKILL.md
-│   ├── assets/templates/penetration-test-report.md
-│   ├── references/
-│   │   ├── ai-agent-security-checklist.md
-│   │   ├── api-security-checklist.md
-│   │   └── owasp-wstg-checklist.md
-│   └── scripts/
-│       ├── cvss_calc.py
-│       └── recon_audit.py
-├── tests/
-├── install.ps1
-├── install.sh
-├── SECURITY.md
-├── CONTRIBUTING.md
-└── LICENSE
+│   ├── SKILL.md             # Canonical skill instructions
+│   ├── assets/templates/    # Markdown report template
+│   ├── references/          # OWASP WSTG, API Top 10, and LLM/MCP checklists
+│   └── scripts/             # Zero-dependency recon_audit.py & cvss_calc.py
+├── tests/                   # 21 pytest unit & integrity tests
+├── install.ps1              # Windows multi-IDE installer
+└── install.sh               # macOS/Linux multi-IDE installer
 ```
 
 ---
 
-## Running Tests
+## Development & Tests
 
 ```bash
 pip install pytest
 pytest -v
 ```
 
+21 automated tests validate CVSS v3.1 math edge cases, secret redaction guarantees, passive HTTP/CORS checks against a local mock server, plugin manifests, and markdown link integrity.
+
 ---
 
-## Responsible Use Disclaimer
+## Responsible Use
 
-This skill and its tools are strictly intended for **authorized security assessments, code reviews, local development testing, and defensive engineering**. Never scan or test systems without explicit authorization.
-
-## License
-
-[MIT](LICENSE)
+Intended strictly for authorized security assessments, code reviews, local development, and defensive testing. Obtain explicit written authorization before scanning systems you do not own. See [SECURITY.md](SECURITY.md) for vulnerability reporting and [LICENSE](LICENSE) (MIT).

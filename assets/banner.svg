@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" role="img" aria-label="penetration-testing-skill architecture banner">
+  <rect width="960" height="220" rx="12" fill="#0d1117"/>
+  <rect x="1" y="1" width="958" height="218" rx="11" fill="none" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- Subtle top window bar -->
+  <circle cx="28" cy="24" r="5" fill="#30363d"/>
+  <circle cx="46" cy="24" r="5" fill="#30363d"/>
+  <circle cx="64" cy="24" r="5" fill="#30363d"/>
+  <text x="86" y="28" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">cyberspace1116 / penetration-testing-skill</text>
+
+  <!-- Title -->
+  <text x="40" y="74" fill="#f0f6fc" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="28" font-weight="700">Penetration Testing Agent Skill</text>
+  <text x="40" y="100" fill="#8b949e" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="15">Zero-dependency static secret redaction, passive HTTP audit, and deterministic CVSS v3.1 for AI coding agents.</text>
+
+  <!-- Pipeline Boxes -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">
+    <!-- Step 1 -->
+    <rect x="40" y="128" width="190" height="58" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="56" y="152" fill="#79c0ff" font-weight="600">1. Target Surface</text>
+    <text x="56" y="172" fill="#8b949e">Repo / Staging HTTP</text>
+
+    <!-- Arrow 1 -->
+    <path d="M236 157 L262 157" stroke="#3fb950" stroke-width="2" fill="none"/>
+    <polygon points="262,152 271,157 262,162" fill="#3fb950"/>
+
+    <!-- Step 2 -->
+    <rect x="276" y="128" width="225" height="58" rx="8" fill="#161b22" stroke="#238636"/>
+    <text x="292" y="152" fill="#3fb950" font-weight="600">2. recon_audit.py</text>
+    <text x="292" y="172" fill="#8b949e">Mask secrets: AKIA****MPLE</text>
+
+    <!-- Arrow 2 -->
+    <path d="M507 157 L533 157" stroke="#3fb950" stroke-width="2" fill="none"/>
+    <polygon points="533,152 542,157 533,162" fill="#3fb950"/>
+
+    <!-- Step 3 -->
+    <rect x="547" y="128" width="185" height="58" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="563" y="152" fill="#d2a8ff" font-weight="600">3. Agent Playbook</text>
+    <text x="563" y="172" fill="#8b949e">OWASP WSTG + LLM</text>
+
+    <!-- Arrow 3 -->
+    <path d="M738 157 L764 157" stroke="#3fb950" stroke-width="2" fill="none"/>
+    <polygon points="764,152 773,157 764,162" fill="#3fb950"/>
+
+    <!-- Step 4 -->
+    <rect x="778" y="128" width="142" height="58" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text x="794" y="152" fill="#ffa657" font-weight="600">4. cvss_calc</text>
+    <text x="794" y="172" fill="#8b949e">Patch + Report</text>
+  </g>
+</svg>

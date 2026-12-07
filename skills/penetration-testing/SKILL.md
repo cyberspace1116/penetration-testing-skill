@@ -8,7 +8,7 @@ description: >-
 license: MIT
 ---
 
-# Professional Penetration Testing & Vulnerability Assessment (v2.0)
+# Penetration Testing & Vulnerability Assessment
 
 ## Overview
 
